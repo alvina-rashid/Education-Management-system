@@ -1,0 +1,326 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <limits>
+#include <cstdio>
+
+using namespace std;
+
+const string DATA_FILE = "students.txt";
+const string TEMP_FILE = "students_temp.txt";
+
+struct Student {
+    int rollNumber;
+    string name;
+    string course;
+};
+
+void clearInput() {
+    cin.clear();
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+}
+
+int readInteger(const string& prompt) {
+    int value;
+
+    while (true) {
+        cout << prompt;
+        if (cin >> value) {
+            clearInput();
+            return value;
+        }
+
+        cout << "Invalid input. Please enter a valid number.\n";
+        clearInput();
+    }
+}
+
+bool readStudentRecord(ifstream& file, Student& student) {
+    string rollLine;
+
+    if (!getline(file, rollLine)) {
+        return false;
+    }
+
+    if (!getline(file, student.name) || !getline(file, student.course)) {
+        return false;
+    }
+
+    try {
+        size_t position = 0;
+        student.rollNumber = stoi(rollLine, &position);
+        if (position != rollLine.length()) {
+            return false;
+        }
+    } catch (...) {
+        return false;
+    }
+
+    return true;
+}
+
+bool rollNumberExists(int rollNumber) {
+    ifstream file(DATA_FILE);
+    Student student;
+
+    while (readStudentRecord(file, student)) {
+        if (student.rollNumber == rollNumber) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void displayStudent(const Student& student) {
+    cout << "\nRoll Number : " << student.rollNumber
+         << "\nName        : " << student.name
+         << "\nCourse      : " << student.course << '\n';
+}
+
+Student getStudentDetails() {
+    Student student;
+
+    student.rollNumber = readInteger("Enter roll number: ");
+
+    cout << "Enter student name: ";
+    getline(cin, student.name);
+
+    while (student.name.empty()) {
+        cout << "Name cannot be empty. Enter student name: ";
+        getline(cin, student.name);
+    }
+
+    cout << "Enter course: ";
+    getline(cin, student.course);
+
+    while (student.course.empty()) {
+        cout << "Course cannot be empty. Enter course: ";
+        getline(cin, student.course);
+    }
+
+    return student;
+}
+
+void addStudent() {
+    cout << "\n--- Add Student ---\n";
+    Student student = getStudentDetails();
+
+    if (rollNumberExists(student.rollNumber)) {
+        cout << "\nA student with this roll number already exists.\n";
+        return;
+    }
+
+    ofstream file(DATA_FILE, ios::app);
+    if (!file) {
+        cout << "\nError: Unable to open the student records file.\n";
+        return;
+    }
+
+    file << student.rollNumber << '\n'
+         << student.name << '\n'
+         << student.course << '\n';
+
+    if (file) {
+        cout << "\nStudent record added successfully.\n";
+    } else {
+        cout << "\nError: The student record could not be saved.\n";
+    }
+}
+
+void displayStudents() {
+    cout << "\n--- Student Records ---\n";
+    ifstream file(DATA_FILE);
+
+    if (!file) {
+        cout << "No student records are available yet.\n";
+        return;
+    }
+
+    Student student;
+    int count = 0;
+
+    while (readStudentRecord(file, student)) {
+        displayStudent(student);
+        cout << "--------------------------------\n";
+        ++count;
+    }
+
+    if (count == 0) {
+        cout << "No student records are available yet.\n";
+    } else {
+        cout << "Total students: " << count << '\n';
+    }
+}
+
+void searchStudent() {
+    cout << "\n--- Search Student ---\n";
+    int rollNumber = readInteger("Enter roll number to search: ");
+
+    ifstream file(DATA_FILE);
+    if (!file) {
+        cout << "\nNo student records are available.\n";
+        return;
+    }
+
+    Student student;
+    while (readStudentRecord(file, student)) {
+        if (student.rollNumber == rollNumber) {
+            cout << "\nStudent record found:\n";
+            displayStudent(student);
+            return;
+        }
+    }
+
+    cout << "\nNo student found with that roll number.\n";
+}
+
+void updateStudent() {
+    cout << "\n--- Update Student ---\n";
+    int rollNumber = readInteger("Enter roll number to update: ");
+
+    ifstream inputFile(DATA_FILE);
+    if (!inputFile) {
+        cout << "\nNo student records are available.\n";
+        return;
+    }
+
+    ofstream tempFile(TEMP_FILE);
+    if (!tempFile) {
+        cout << "\nError: Unable to create a temporary file.\n";
+        return;
+    }
+
+    Student student;
+    bool found = false;
+
+    while (readStudentRecord(inputFile, student)) {
+        if (student.rollNumber == rollNumber) {
+            found = true;
+            cout << "\nEnter the updated details:\n";
+
+            cout << "New student name: ";
+            getline(cin, student.name);
+            while (student.name.empty()) {
+                cout << "Name cannot be empty. Enter student name: ";
+                getline(cin, student.name);
+            }
+
+            cout << "New course: ";
+            getline(cin, student.course);
+            while (student.course.empty()) {
+                cout << "Course cannot be empty. Enter course: ";
+                getline(cin, student.course);
+            }
+        }
+
+        tempFile << student.rollNumber << '\n'
+                 << student.name << '\n'
+                 << student.course << '\n';
+    }
+
+    inputFile.close();
+    tempFile.close();
+
+    if (remove(DATA_FILE.c_str()) != 0 ||
+        rename(TEMP_FILE.c_str(), DATA_FILE.c_str()) != 0) {
+        cout << "\nError: Unable to save the updated records.\n";
+        return;
+    }
+
+    if (found) {
+        cout << "\nStudent record updated successfully.\n";
+    } else {
+        cout << "\nNo student found with that roll number.\n";
+    }
+}
+
+void deleteStudent() {
+    cout << "\n--- Delete Student ---\n";
+    int rollNumber = readInteger("Enter roll number to delete: ");
+
+    ifstream inputFile(DATA_FILE);
+    if (!inputFile) {
+        cout << "\nNo student records are available.\n";
+        return;
+    }
+
+    ofstream tempFile(TEMP_FILE);
+    if (!tempFile) {
+        cout << "\nError: Unable to create a temporary file.\n";
+        return;
+    }
+
+    Student student;
+    bool found = false;
+
+    while (readStudentRecord(inputFile, student)) {
+        if (student.rollNumber == rollNumber) {
+            found = true;
+            continue;
+        }
+
+        tempFile << student.rollNumber << '\n'
+                 << student.name << '\n'
+                 << student.course << '\n';
+    }
+
+    inputFile.close();
+    tempFile.close();
+
+    if (remove(DATA_FILE.c_str()) != 0 ||
+        rename(TEMP_FILE.c_str(), DATA_FILE.c_str()) != 0) {
+        cout << "\nError: Unable to save the updated records.\n";
+        return;
+    }
+
+    if (found) {
+        cout << "\nStudent record deleted successfully.\n";
+    } else {
+        cout << "\nNo student found with that roll number.\n";
+    }
+}
+
+int main() {
+    int choice;
+
+    do {
+        cout << "\n====================================\n"
+             << "       EDUCATION MANAGEMENT SYSTEM\n"
+             << "====================================\n"
+             << "1. Add Student\n"
+             << "2. Display All Students\n"
+             << "3. Search Student\n"
+             << "4. Update Student Record\n"
+             << "5. Delete Student Record\n"
+             << "6. Exit\n"
+             << "------------------------------------\n";
+
+        choice = readInteger("Enter your choice: ");
+
+        switch (choice) {
+            case 1:
+                addStudent();
+                break;
+            case 2:
+                displayStudents();
+                break;
+            case 3:
+                searchStudent();
+                break;
+            case 4:
+                updateStudent();
+                break;
+            case 5:
+                deleteStudent();
+                break;
+            case 6:
+                cout << "\nThank you for using the Education Management System.\n";
+                break;
+            default:
+                cout << "\nInvalid choice. Please select an option from 1 to 6.\n";
+        }
+    } while (choice != 6);
+
+    return 0;
+}
